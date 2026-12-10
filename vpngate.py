@@ -864,7 +864,7 @@ def build_nodes_text(data: dict[str, Any], edge_hosts: list[str], cfg: Config) -
             kind = {"residential": "住宅", "datacenter": "机房", "unknown": "未知"}[kind_key]
             entry = edge_hosts[index % len(edge_hosts)]
             index += 1
-            lines.append(f"{entry}#{sanitize_remark(f'{name}-{kind}-{counters[kind_key]:02d}')}${link}")
+            lines.append(f"{entry}#{sanitize_remark(f'TG灵风-{name}-{kind}-{counters[kind_key]:02d}')}${link}")
     return "\n".join(lines) + ("\n" if lines else "")
 
 
