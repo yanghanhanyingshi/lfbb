@@ -437,13 +437,20 @@ def parse_csv(text: str) -> list[dict[str, Any]]:
             raw = cell(index)
             return int(raw) if raw.isdigit() else None
 
+        # Operator/Message 自由文本可能含逗号，会让按表头索引取的 Base64 错位；
+        # 配置永远是最后一个字段且为纯 Base64，优先取它
+        config_b64 = cell(idx_config)
+        last_field = fields[-1].strip()
+        if len(last_field) > 100 and re.fullmatch(r"[A-Za-z0-9+/=]+", last_field):
+            config_b64 = last_field
+
         rows.append(
             {
                 "host": host,
                 "ip": ip,
                 "country_long": cell(idx_long),
                 "country_short": cell(idx_short),
-                "config_b64": cell(idx_config),
+                "config_b64": config_b64,
                 "ping": to_int(idx_ping),
                 "score": to_int(idx_score),
             }
@@ -530,12 +537,14 @@ def to_sstp_nodes(rows: Iterable[dict[str, Any]]) -> list[Node]:
             config = base64.b64decode(config_b64, validate=False).decode("utf-8", "replace")
         except Exception:  # noqa: BLE001
             continue
-        if not _PROTO_TCP_RE.search(config):
-            continue
         match = _REMOTE_RE.search(config)
-        if not match:
-            continue
-        port = int(match.group(2))
+        if _PROTO_TCP_RE.search(config):
+            if not match:
+                continue
+            port = int(match.group(2))
+        else:
+            # 只有 UDP 配置：SoftEther 的 SSTP 默认监听 443，加入候选由检测验证
+            port = 443
         if not 1 <= port <= 65535:
             continue
 
@@ -956,6 +965,23 @@ def main() -> None:
 
     check_started = time.time()
     results, timed_out = check_all(unique_nodes, session, cfg)
+
+    # 志愿者服务器抖动常见：失败节点再测一轮，救回误杀
+    by_key = {(r["host"], r["port"]): r for r in results}
+    retry_nodes = [
+        n for n in unique_nodes
+        if not by_key.get((n.host, n.port), {}).get("success")
+    ]
+    if retry_nodes:
+        log("CLOUDFLARE WORKER", f"失败重试: {len(retry_nodes)} 个节点再测一轮")
+        retry_results, retry_timed_out = check_all(retry_nodes, session, cfg)
+        timed_out += retry_timed_out
+        for r in retry_results:
+            key = (r["host"], r["port"])
+            if r.get("success") or key not in by_key:
+                by_key[key] = r
+        results = list(by_key.values())
+
     elapsed = time.time() - check_started
 
     success = [r for r in results if r.get("success")]
