@@ -67,7 +67,7 @@ jobs:
           CHECK_TIMEOUT: ${{ github.event.inputs.timeout || '25' }}
           MAX_CHECK_NODES: ${{ github.event.inputs.max_nodes || '0' }}
           MIN_SUCCESS_RATIO: '0'
-          EDGE_HOSTS: "1.lfbb888.cyou:443"
+          EDGE_HOSTS: "3.lfbb888.bond:443"
           OPTIMAL_API: ""
           MAX_RESIDENTIAL_PER_COUNTRY: "10"
           MAX_DATACENTER_PER_COUNTRY: "0"
