@@ -984,6 +984,34 @@ def main() -> None:
 
     elapsed = time.time() - check_started
 
+    # 跨轮保留：上一轮可用、本轮仍在候选但检测失败的节点保留一轮，
+    # 避免只有一个志愿者的国家因单轮抖动整轮消失；连续失败两轮自动淘汰
+    try:
+        prev_url = cfg.nodes_url.rsplit("/", 1)[0] + "/data.json"
+        prev_resp = session.get(prev_url, timeout=15)
+        if prev_resp.status_code == 200:
+            prev_data = prev_resp.json()
+            prev_ok = {}
+            for group in (prev_data.get("countries") or {}).values():
+                for n in group.get("nodes") or []:
+                    if n.get("success") and not n.get("carried"):
+                        prev_ok[(n.get("host"), n.get("port"))] = n
+            carried = 0
+            for r in results:
+                if not r.get("success"):
+                    prev = prev_ok.get((r.get("host"), r.get("port")))
+                    if prev:
+                        merged = dict(prev)
+                        merged["carried"] = True
+                        merged["checked_at"] = r.get("checked_at")
+                        r.clear()
+                        r.update(merged)
+                        carried += 1
+            if carried:
+                log("RESULT", f"跨轮保留上一轮可用节点 {carried} 个")
+    except Exception:  # noqa: BLE001 - 上一轮数据取不到就跳过，不影响本轮发布
+        pass
+
     success = [r for r in results if r.get("success")]
     failed = [r for r in results if not r.get("success")]
     worker_errors = [r for r in failed if r.get("worker_error")]
