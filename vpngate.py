@@ -948,6 +948,8 @@ def main() -> None:
         die("VPN GATE", f"从 {raw_count} 个原始节点中没有解析出任何 SSTP(TCP) 节点")
 
     unique_nodes = prioritize(dedupe_nodes(sstp_nodes))
+    # 本部署只要日本家宽：检测前只保留日本节点，减少检测量
+    unique_nodes = [n for n in unique_nodes if n.country_code == "JP"]
     if cfg.max_check_nodes > 0:
         unique_nodes = unique_nodes[: cfg.max_check_nodes]
 
