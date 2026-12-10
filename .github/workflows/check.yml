@@ -69,7 +69,7 @@ jobs:
           MIN_SUCCESS_RATIO: '0'
           EDGE_HOSTS: "3.lfbb888.bond:443"
           OPTIMAL_API: ""
-          MAX_RESIDENTIAL_PER_COUNTRY: "5"
+          MAX_RESIDENTIAL_PER_COUNTRY: "10"
           MAX_DATACENTER_PER_COUNTRY: "0"
         run: python vpngate.py
 
