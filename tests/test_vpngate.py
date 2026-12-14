@@ -134,12 +134,15 @@ def test_parse_csv_reads_header_and_skips_star_rows():
     assert rows[0]["ping"] == 45
 
     nodes = vpngate.to_sstp_nodes(rows)
-    assert len(nodes) == 1
+    # UDP-only 服务器也保留，SSTP 端口按 443 探测（同一 SoftEther 服通常开着）
+    assert len(nodes) == 2
     assert nodes[0].host == "public-vpn-153.opengw.net"
     assert nodes[0].port == 443
+    assert nodes[1].host == "public-vpn-154.opengw.net"
+    assert nodes[1].port == 443
 
 
-def test_to_sstp_nodes_keeps_full_domain_and_skips_missing_proto():
+def test_to_sstp_nodes_keeps_full_domain_and_probes_missing_proto_on_443():
     rows = [
         {
             "host": "public-vpn-9.vpngate.net",
@@ -157,8 +160,11 @@ def test_to_sstp_nodes_keeps_full_domain_and_skips_missing_proto():
         },
     ]
     nodes = vpngate.to_sstp_nodes(rows)
-    assert len(nodes) == 1
-    assert nodes[0].host == "public-vpn-10.opengw.net"
+    # 缺 proto 的配置不丢弃，SSTP 端口按 remote 端口/443 探测
+    assert len(nodes) == 2
+    assert nodes[0].host == "public-vpn-9.vpngate.net"  # 已是完整域名则原样保留
+    assert nodes[0].port == 443
+    assert nodes[1].host == "public-vpn-10.opengw.net"
 
 
 def test_parse_mirror_json_reads_servers():
@@ -240,8 +246,8 @@ def test_build_nodes_text_caps_and_formats():
     text = vpngate.build_nodes_text(sample_data(), ["a.example.com:443"], cfg)
     lines = text.strip().splitlines()
     assert len(lines) == 2
-    assert lines[0].startswith("a.example.com:443#日本-住宅-01$sstp://vpn:vpn@a.opengw.net:443")
-    assert lines[1].startswith("a.example.com:443#日本-机房-01$sstp://vpn:vpn@c.opengw.net:443")
+    assert lines[0].startswith("a.example.com:443#TG灵风-日本-住宅-01$sstp://vpn:vpn@a.opengw.net:443")
+    assert lines[1].startswith("a.example.com:443#TG灵风-日本-机房-01$sstp://vpn:vpn@c.opengw.net:443")
 
 
 def test_build_nodes_text_sanitizes_remark_and_dedupes_links():
