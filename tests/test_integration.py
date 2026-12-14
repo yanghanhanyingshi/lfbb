@@ -117,16 +117,18 @@ def test_main_generates_all_artifacts(server, monkeypatch, tmp_path):
     data = json.loads((tmp_path / "public" / "data.json").read_text(encoding="utf-8"))
     assert data["schema_version"] == 1
     assert data["stats"]["raw_nodes"] == 2
-    assert data["stats"]["sstp_nodes"] == 1
-    assert data["stats"]["success"] == 1
-    assert data["countries"]["JP"]["count"] == 1
+    # UDP-only 服务器也按 443 探测 SSTP，两台都进清单
+    assert data["stats"]["sstp_nodes"] == 2
+    assert data["stats"]["success"] == 2
+    assert data["countries"]["JP"]["count"] == 2
     assert data["countries"]["JP"]["nodes"][0]["residential"] == "residential"
     assert data["worker_host"].startswith("127.0.0.1")
 
     nodes_text = (tmp_path / "public" / "nodes.txt").read_text(encoding="utf-8")
-    assert nodes_text.strip() == (
-        "edge.example.com:443#日本-住宅-01$sstp://vpn:vpn@public-vpn-1.opengw.net:443"
-    )
+    assert nodes_text.strip().splitlines() == [
+        "edge.example.com:443#TG灵风-日本-住宅-01$sstp://vpn:vpn@public-vpn-1.opengw.net:443",
+        "edge.example.com:443#TG灵风-日本-住宅-02$sstp://vpn:vpn@public-vpn-2.opengw.net:443",
+    ]
 
     html = (tmp_path / "public" / "index.html").read_text(encoding="utf-8")
     assert "VPN Gate SSTP" in html
